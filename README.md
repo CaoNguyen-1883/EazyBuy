@@ -14,7 +14,6 @@ Spring Boot 4.0.7 + Next.js 15 + PostgreSQL + Redis + VNPay + Cloudinary
                            │
                     ┌──────▼──────┐
                     │ API Gateway │  :8089
-                    │ Spring Cloud│
                     └──┬──┬──┬──┬─┘
                        │  │  │  │
         ┌──────────────┼──┼──┼──┼──────────────┐
@@ -32,79 +31,99 @@ Spring Boot 4.0.7 + Next.js 15 + PostgreSQL + Redis + VNPay + Cloudinary
 
 ---
 
-## First-Time Run — Admin Auto-Seeding
+## Quick Start
 
-On the very first startup, `identity-service` detects an empty database and automatically creates a default admin account using credentials from `.env`:
+### 1. Prerequisites
 
-```env
-EAZYBUY_ADMIN_EMAIL=admin@eazybuy.com
-EAZYBUY_ADMIN_PASSWORD=SuperSecureAdminPassword123!
-EAZYBUY_ADMIN_FIRSTNAME=System
-EAZYBUY_ADMIN_LASTNAME=Admin
+- Docker & Docker Compose
+- Java 21, Maven 3.8+
+- Node.js 22+ / pnpm
 
-# ── JWT Secret ──
-JWT_SECRET=
-
-# ── Cloudinary ──
-CLOUDINARY_CLOUD_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
-
-# ── VNPay Sandbox ──
-VNPAY_TMN_CODE=
-VNPAY_HASH_SECRET=
-VNPAY_RETURN_URL=
-VNPAY_URL=
-```
-
-### How to change the default admin credentials
-
-1. Open `.env` at the project root
-2. Modify the `EAZYBUY_ADMIN_*` variables
-3. Start the system:
+### 2. Clone & Configure
 
 ```bash
-# Start infrastructure (PostgreSQL, Redis, Kafka)
-docker compose -f docker-compose/infra/docker-compose.yml up -d
-
-# Start all microservices
-docker compose -f docker-compose/docker-compose.yml up -d
-```
-
-### Verify
-
-1. Open `http://localhost:3000/login`
-2. Log in with `admin@eazybuy.com` / `SuperSecureAdminPassword123!`
-3. You will be redirected to `/admin/dashboard` (ADMIN role)
-
-**Note:** The auto-seed only runs if the database has zero users. On subsequent restarts, it is skipped.
-
----
-
-## Quick Start (Development)
-
-```bash
-# 1. Clone & install
 git clone <repo-url> && cd eazybuy
 
-# 2. Start infrastructure
-docker compose -f docker-compose/infra/docker-compose.yml up -d
+# Edit environment variables
+cp .env.example .env
+# Set your Cloudinary + VNPay credentials in .env
+```
 
-# 3. Backend — start all services
+### 3. Run with Docker (Recommended)
+
+```bash
+cd docker-compose
+
+# Build all 8 Docker images using Jib
+bash build-images.sh
+
+# Start everything (infra + 8 microservices)
+docker compose -f docker-compose.yml up -d
+```
+
+### 4. Run with Terminal + Docker Infra
+
+```bash
+# Start infrastructure only
+docker compose -f infra/docker-compose.yml up -d
+
+# Run each service via Maven (separate terminals)
 cd eurekaserver && mvn spring-boot:run &
-cd productservice && mvn spring-boot:run &
 cd identityservice && mvn spring-boot:run &
+cd productservice && mvn spring-boot:run &
 cd cartservice && mvn spring-boot:run &
 cd orderservice && mvn spring-boot:run &
 cd paymentservice && mvn spring-boot:run &
 cd mediaservice && mvn spring-boot:run &
 cd gatewayserver && mvn spring-boot:run &
 
-# 4. Frontend
-cd frontend && pnpm dev
-
-# 5. Open http://localhost:3000
+# Frontend
+cd frontend && pnpm install && pnpm dev
 ```
+
+### 5. Open
+
+| URL | Description |
+|-----|-------------|
+| http://localhost:3000 | Frontend (Next.js) |
+| http://localhost:3000/admin/dashboard | Admin Dashboard |
+| http://localhost:8089/swagger-ui/index.html | API Docs (Swagger) |
+| http://localhost:8761 | Eureka Dashboard |
+
+---
+
+## First-Time Admin Login
+
+On first startup, identity-service auto-seeds an admin from `.env`:
+
+```env
+EAZYBUY_ADMIN_EMAIL=admin@eazybuy.com
+EAZYBUY_ADMIN_PASSWORD=SuperSecureAdminPassword123!
+EAZYBUY_ADMIN_FIRSTNAME=System
+EAZYBUY_ADMIN_LASTNAME=Admin
+```
+
+Login at http://localhost:3000/login. Seed only runs on empty database — subsequent restarts skip it.
+
+---
+
+## Environment Variables (`.env`)
+
+| Variable | Used By | Default |
+|----------|---------|---------|
+| `JWT_SECRET` | All services | `404E6352...` |
+| `CLOUDINARY_CLOUD_NAME` | media-svc | — |
+| `CLOUDINARY_API_KEY` | media-svc | — |
+| `CLOUDINARY_API_SECRET` | media-svc | — |
+| `VNPAY_TMN_CODE` | payment-svc | `VNI7PPK6` |
+| `VNPAY_HASH_SECRET` | payment-svc | — |
+| `VNPAY_RETURN_URL` | payment-svc | `localhost:3000/payment/callback` |
+| `VNPAY_URL` | payment-svc | `sandbox.vnpayment.vn` |
+| `EAZYBUY_ADMIN_EMAIL` | identity-svc | `admin@eazybuy.com` |
+| `EAZYBUY_ADMIN_PASSWORD` | identity-svc | — |
+| `EAZYBUY_ADMIN_FIRSTNAME` | identity-svc | `System` |
+| `EAZYBUY_ADMIN_LASTNAME` | identity-svc | `Admin` |
+| `IMAGE_PREFIX` | docker-compose | `caonguyen1883` |
 
 ---
 
@@ -113,61 +132,119 @@ cd frontend && pnpm dev
 | Service | Port | Database | Description |
 |---------|------|----------|-------------|
 | eurekaserver | 8761 | — | Service registry |
-| gatewayserver | 8089 | — | API Gateway + CORS |
-| identityservice | 8081 | eazybuy_identity | Auth, JWT, user management |
-| productservice | 8080 | eazybuy_catalog | Product catalog |
+| identityservice | 8081 | eazybuy_identity | Auth, JWT, refresh tokens, user mgmt |
+| productservice | 8080 | eazybuy_catalog | Product catalog, stock management |
 | cartservice | 8083 | eazybuy_cart | Shopping cart |
-| orderservice | 8084 | eazybuy_order | Order orchestration |
-| paymentservice | 8085 | eazybuy_payment | VNPay integration |
-| mediaservice | 8086 | — (Cloudinary) | File upload |
+| orderservice | 8084 | eazybuy_order | Order orchestration, stock compensation |
+| paymentservice | 8085 | eazybuy_payment | VNPay sandbox integration |
+| mediaservice | 8086 | — (Cloudinary) | Image upload |
+| gatewayserver | 8089 | — | API Gateway, CORS, routing |
 | frontend | 3000 | — | Next.js 15 App Router |
+
+---
+
+## Docker Compose Files
+
+| File | Contents |
+|------|----------|
+| `docker-compose/docker-compose.yml` | Full stack: infra + 8 microservices |
+| `docker-compose/infra/docker-compose.yml` | Infra only: MySQL, PostgreSQL, Redis, Kafka |
+| `docker-compose/build-images.sh` | Build all 8 Jib Docker images |
+| `docker-compose/run.sh` | One-command: `build \| up \| down \| restart` |
+| `docker-compose/init-postgres.sh` | Create multiple PostgreSQL databases |
+
+### Infrastructure Containers
+
+| Service | Port | Image |
+|---------|------|-------|
+| MySQL 8.0 | 3306 | `mysql:8.0` |
+| PostgreSQL 16 | 5432 | `postgres:16` |
+| Redis 7 | 6379 | `redis:7-alpine` |
+| Kafka | 9092 | `confluentinc/cp-kafka:7.6.0` |
+| Zookeeper | 2181 | `confluentinc/cp-zookeeper:7.6.0` |
 
 ---
 
 ## API Documentation
 
-Swagger UI: `http://localhost:8089/swagger-ui/index.html`
-
-Individual service Swagger:
-
 | Service | Swagger UI |
 |---------|-----------|
-| Identity | <http://localhost:8081/swagger-ui/index.html> |
-| Product | <http://localhost:8080/swagger-ui/index.html> |
-| Cart | <http://localhost:8083/swagger-ui/index.html> |
-| Order | <http://localhost:8084/swagger-ui/index.html> |
-| Payment | <http://localhost:8085/swagger-ui/index.html> |
+| Gateway (all 5 services) | http://localhost:8089/swagger-ui/index.html |
+| Identity | http://localhost:8081/swagger-ui/index.html |
+| Product | http://localhost:8080/swagger-ui/index.html |
+| Cart | http://localhost:8083/swagger-ui/index.html |
+| Order | http://localhost:8084/swagger-ui/index.html |
+| Payment | http://localhost:8085/swagger-ui/index.html |
 
 ---
 
 ## Testing
 
 ```bash
-# Integration tests (backend)
+# Backend integration test
 bash api-verification.sh
 
-# Playwright E2E tests (frontend)
+# All Playwright E2E tests
 cd frontend && npx playwright test
+
+# Specific test suites
+npx playwright test playwright/auth-flow.spec.ts
+npx playwright test playwright/admin-crud.spec.ts
+npx playwright test playwright/register-profile.spec.ts
+npx playwright test playwright/search-filter.spec.ts
+npx playwright test playwright/e2e-journey.spec.ts
+npx playwright test playwright/vnpay-flow.spec.ts
 ```
 
 ---
 
-## Environment Variables
+## Payment (VNPay)
 
-All configuration is centralized in `.env`:
+```
+Cart → Pay with VNPay → Create order → VNPay sandbox
+     → Enter VNPay test card → Redirect to /payment/callback
+     → Verify hash → ✅ Success or ❌ Failed
+```
 
-| Variable | Service | Purpose |
-|----------|---------|---------|
-| CLOUDINARY_CLOUD_NAME | media | Cloudinary cloud name |
-| CLOUDINARY_API_KEY | media | Cloudinary API key |
-| CLOUDINARY_API_SECRET | media | Cloudinary API secret |
-| EAZYBUY_ADMIN_EMAIL | identity | Default admin email |
-| EAZYBUY_ADMIN_PASSWORD | identity | Default admin password |
-| EAZYBUY_ADMIN_FIRSTNAME | identity | Admin first name |
-| EAZYBUY_ADMIN_LASTNAME | identity | Admin last name |
+USD → VND conversion: server-side at 1 USD = 25,500 VND. Frontend never handles conversion.
 
 ---
 
-## License
+## Key Features
 
-Proprietary — EazyBuy Team
+- **JWT Auth**: HS384 tokens with refresh rotation (Redis-backed)
+- **Stock Management**: Atomic decrement with compensation rollback
+- **Soft Delete**: Products deactivated, not removed
+- **Cloud Storage**: Cloudinary for product images
+- **VNPay Sandbox**: Real VNPay test environment integration
+- **Admin Auto-Seed**: First-run admin account from .env
+- **Swagger**: Per-service + aggregated at gateway
+
+---
+
+## Project Structure
+
+```
+eazybuy/
+  .env                          # Environment variables
+  .gitignore
+  README.md
+  API_DOCUMENTATION.md
+  api-verification.sh
+  integration-test.sh
+  docker-compose/
+    docker-compose.yml          # Full stack (Docker)
+    infra/docker-compose.yml    # Infra only (terminal dev)
+    build-images.sh             # Build all Jib images
+    run.sh                      # Build/start/restart/stop
+    init-postgres.sh            # Create PostgreSQL databases
+  eurekaserver/                 # :8761 — Service registry
+  gatewayserver/                # :8089 — API Gateway
+  identityservice/              # :8081 — Auth + Users
+  productservice/               # :8080 — Catalog
+  cartservice/                  # :8083 — Cart
+  orderservice/                 # :8084 — Orders
+  paymentservice/               # :8085 — VNPay
+  mediaservice/                 # :8086 — Uploads
+  frontend/                     # :3000 — Next.js 15
+```
