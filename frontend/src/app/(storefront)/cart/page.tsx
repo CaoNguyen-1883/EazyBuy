@@ -3,8 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
-import { useRouter } from "next/navigation";
-import { ShoppingCart, Trash2, Loader2, ArrowLeft, CreditCard, XCircle } from "lucide-react";
+import { ShoppingCart, Trash2, Loader2, ArrowLeft, CreditCard, XCircle, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -18,6 +17,9 @@ async function fetchCart(): Promise<CartResponse | null> {
   try { const { data } = await apiClient.get("/api/v1/cart"); return data; } catch { return null; }
 }
 async function removeItem(itemId: number) { await apiClient.delete(`/api/v1/cart/items/${itemId}`); }
+async function updateItemQty(itemId: number, quantity: number) {
+  await apiClient.put(`/api/v1/cart/items/${itemId}?quantity=${quantity}`);
+}
 
 export default function CartPage() {
   const { isAuthenticated } = useAuthStore();
@@ -33,16 +35,17 @@ export default function CartPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cart"] }),
   });
 
+  const qtyMutation = useMutation({
+    mutationFn: ({ id, qty }: { id: number; qty: number }) => updateItemQty(id, qty),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cart"] }),
+  });
+
   const checkoutMutation = useMutation({
     mutationFn: async () => {
-      // Step 1: Create order
       const orderRes = await apiClient.post("/api/v1/orders");
       const order = orderRes.data as { id: number; totalAmount: number };
-      // Step 2: Get VNPay URL (server converts USD → VND)
       const payRes = await apiClient.post(`/api/v1/payments/create?orderId=${order.id}&amount=${order.totalAmount}`);
-      const paymentUrl = payRes.data.paymentUrl as string;
-      // Step 3: Redirect to VNPay
-      window.location.href = paymentUrl;
+      window.location.href = payRes.data.paymentUrl;
     },
     onError: (err: unknown) => {
       const e = err as { response?: { status?: number; data?: { message?: string } } };
@@ -75,11 +78,18 @@ export default function CartPage() {
           <div key={item.id} className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-4">
             <div>
               <p className="font-medium text-zinc-900">{item.productNameSnapshot}</p>
-              <p className="mt-0.5 text-sm text-zinc-500">${item.priceSnapshot.toFixed(2)} x {item.quantity} = <span className="font-semibold text-zinc-900">${item.subTotal.toFixed(2)}</span></p>
+              <p className="mt-0.5 text-sm text-zinc-500">${item.priceSnapshot.toFixed(2)} &times; {item.quantity} = <span className="font-semibold text-zinc-900">${item.subTotal.toFixed(2)}</span></p>
             </div>
-            <button onClick={() => removeMutation.mutate(item.id)} disabled={removeMutation.isPending} className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600">
-              {removeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4"/>}
-            </button>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center rounded-lg border border-zinc-200">
+                <button onClick={() => qtyMutation.mutate({ id: item.id, qty: item.quantity - 1 })} disabled={item.quantity <= 1 || qtyMutation.isPending} className="px-2 py-1 text-zinc-500 hover:text-zinc-900 disabled:opacity-30"><Minus className="h-3 w-3"/></button>
+                <span className="w-8 text-center text-sm font-medium">{item.quantity}</span>
+                <button onClick={() => qtyMutation.mutate({ id: item.id, qty: item.quantity + 1 })} disabled={qtyMutation.isPending} className="px-2 py-1 text-zinc-500 hover:text-zinc-900 disabled:opacity-30"><Plus className="h-3 w-3"/></button>
+              </div>
+              <button onClick={() => removeMutation.mutate(item.id)} disabled={removeMutation.isPending} className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600">
+                {removeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4"/>}
+              </button>
+            </div>
           </div>
         ))}
       </div>

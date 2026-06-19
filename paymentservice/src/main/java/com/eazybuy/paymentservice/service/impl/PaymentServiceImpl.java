@@ -1,5 +1,6 @@
 package com.eazybuy.paymentservice.service.impl;
 
+import com.eazybuy.paymentservice.client.OrderServiceClient;
 import com.eazybuy.paymentservice.config.VNPayConfig;
 import com.eazybuy.paymentservice.dto.*;
 import com.eazybuy.paymentservice.entity.Payment;
@@ -25,6 +26,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentAuditService paymentAuditService;
     private final PaymentRepository paymentRepository;
     private final VNPayConfig vnPayConfig;
+    private final OrderServiceClient orderServiceClient;
 
     @Override
     public PaymentResponse process(PaymentRequest request) {
@@ -77,6 +79,12 @@ public class PaymentServiceImpl implements PaymentService {
                 p.setStatus(Payment.PaymentStatus.SUCCESS);
                 paymentRepository.save(p);
             });
+            try {
+                orderServiceClient.updateStatus(orderId, "CONFIRMED");
+                log.info("Order {} status updated to CONFIRMED", orderId);
+            } catch (Exception e) {
+                log.error("Failed to update order {} status: {}", orderId, e.getMessage());
+            }
             return new VNPayVerifyResponse(true, orderId, txnNo);
         }
         return new VNPayVerifyResponse(false, orderId, txnNo);

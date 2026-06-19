@@ -36,6 +36,10 @@ public class JwtTokenProvider {
         return extractClaims(token).getSubject();
     }
 
+    public String extractRole(String token) {
+        return extractClaims(token).get("role", String.class);
+    }
+
     public Claims extractClaims(String token) {
         return Jwts.parser()
                 .verifyWith(secretKey)

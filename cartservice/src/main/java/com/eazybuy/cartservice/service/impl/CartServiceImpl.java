@@ -105,4 +105,18 @@ public class CartServiceImpl implements CartService {
         cartRepository.save(cart);
         log.info("Cart item removed: userId={}, itemId={}", userId, itemId);
     }
+
+    @Override
+    public CartResponse updateQuantity(Long userId, Long itemId, int quantity) {
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new CartNotFoundException(userId));
+        CartItem item = cart.getItems().stream()
+                .filter(i -> i.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new CartNotFoundException(userId));
+        item.setQuantity(quantity);
+        cartRepository.save(cart);
+        return CartResponse.fromEntity(cartRepository.findById(cart.getId())
+                .orElseThrow(() -> new CartNotFoundException(userId)));
+    }
 }

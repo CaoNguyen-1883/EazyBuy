@@ -30,14 +30,7 @@ case "${1:-start}" in
     echo "=== Status ==="
     ss -tlnp | grep -E "8761|808[0-69]" | sort -t: -k2 -n
     ;;
-  stop)
-    echo "Stopping all..."
-    pkill -f "EurekaserverApplication" 2>/dev/null
-    pkill -f "IdentityserviceApplication" 2>/dev/null
-    pkill -f "ProductserviceApplication" 2>/dev/null
-    pkill -f "CartserviceApplication" 2>/dev/null
-    pkill -f "OrderserviceApplication" 2>/dev/null
-    pkill -f "PaymentserviceApplication" 2>/dev/null
+  stop)cd
     pkill -f "MediaserviceApplication" 2>/dev/null
     pkill -f "GatewayserverApplication" 2>/dev/null
     sleep 2

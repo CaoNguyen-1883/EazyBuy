@@ -76,6 +76,7 @@ public class ProductServiceImpl implements ProductService {
                 .description(request.getDescription())
                 .price(request.getPrice())
                 .imageUrl(request.getImageUrl())
+                .stockQuantity(request.getStockQuantity() != null ? request.getStockQuantity() : 100)
                 .category(category)
                 .isActive(true)
                 .build();
@@ -98,6 +99,9 @@ public class ProductServiceImpl implements ProductService {
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
         product.setImageUrl(request.getImageUrl());
+        if (request.getStockQuantity() != null) {
+            product.setStockQuantity(request.getStockQuantity());
+        }
         product.setCategory(category);
 
         product = productRepository.save(product);

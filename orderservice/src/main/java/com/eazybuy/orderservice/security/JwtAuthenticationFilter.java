@@ -7,12 +7,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Collections;
 
 @Slf4j
 @Component
@@ -35,13 +37,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
             Long userId = jwtTokenProvider.extractUserId(token);
             String email = jwtTokenProvider.extractEmail(token);
+            String role = jwtTokenProvider.extractRole(token);
 
             UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(userId, token, null);
+                    new UsernamePasswordAuthenticationToken(userId, token,
+                            Collections.singleton(new SimpleGrantedAuthority("ROLE_" + role)));
             authentication.setDetails(email);
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
-            log.debug("Authenticated userId={}", userId);
+            log.debug("Authenticated userId={}, role={}", userId, role);
         }
 
         filterChain.doFilter(request, response);

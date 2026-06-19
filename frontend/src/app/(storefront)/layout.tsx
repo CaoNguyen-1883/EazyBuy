@@ -1,6 +1,6 @@
 import { AuthWidget } from "@/components/auth-widget";
 import Link from "next/link";
-import { ShoppingBag, ShoppingCart, Package } from "lucide-react";
+import { ShoppingBag, ShoppingCart, Package, ReceiptText } from "lucide-react";
 
 export default function StorefrontLayout({
   children,
@@ -36,6 +36,13 @@ export default function StorefrontLayout({
               >
                 <ShoppingCart className="h-4 w-4" />
                 Cart
+              </Link>
+              <Link
+                href="/orders"
+                className="flex items-center gap-1.5 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900"
+              >
+                <ReceiptText className="h-4 w-4" />
+                Orders
               </Link>
             </nav>
             <AuthWidget />

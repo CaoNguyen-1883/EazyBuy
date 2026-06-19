@@ -11,4 +11,6 @@ public interface CartService {
     void clearCart(Long userId);
 
     void removeItem(Long userId, Long itemId);
+
+    CartResponse updateQuantity(Long userId, Long itemId, int quantity);
 }

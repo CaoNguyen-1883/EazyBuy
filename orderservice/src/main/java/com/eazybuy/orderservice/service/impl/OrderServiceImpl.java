@@ -121,6 +121,29 @@ public class OrderServiceImpl implements OrderService {
         return OrderResponse.fromEntity(order);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderResponse> findByUser(Long userId) {
+        return orderRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(OrderResponse::fromEntity).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderResponse> findAll() {
+        return orderRepository.findAll().stream()
+                .map(OrderResponse::fromEntity).toList();
+    }
+
+    @Override
+    public void updateStatus(Long id, String status) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Order not found: " + id));
+        order.setStatus(Order.OrderStatus.valueOf(status));
+        orderRepository.save(order);
+        log.info("Order status updated: id={}, status={}", id, status);
+    }
+
     private void rollbackAll(Map<Long, Integer> quantities) {
         for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
             try {

@@ -21,6 +21,7 @@ public class ProductResponse {
     private Boolean isActive;
     private LocalDateTime createdAt;
     private String imageUrl;
+    private int stockQuantity;
     private Long categoryId;
     private String categoryName;
 
@@ -34,6 +35,7 @@ public class ProductResponse {
                 product.getIsActive(),
                 product.getCreatedAt(),
                 product.getImageUrl(),
+                product.getStockQuantity(),
                 product.getCategory().getId(),
                 product.getCategory().getName()
         );

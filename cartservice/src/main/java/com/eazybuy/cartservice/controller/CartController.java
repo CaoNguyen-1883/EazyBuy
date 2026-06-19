@@ -39,6 +39,15 @@ public class CartController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/items/{itemId}")
+    public ResponseEntity<CartResponse> updateQuantity(
+            @PathVariable Long itemId,
+            @RequestParam int quantity,
+            Authentication authentication) {
+        Long userId = (Long) authentication.getPrincipal();
+        return ResponseEntity.ok(cartService.updateQuantity(userId, itemId, quantity));
+    }
+
     @DeleteMapping("/items/{itemId}")
     public ResponseEntity<Void> removeItem(
             @PathVariable Long itemId,

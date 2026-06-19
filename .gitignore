@@ -2,6 +2,8 @@
 # EazyBuy — .gitignore
 # ============================================================
 
+docs/
+
 # ── Secrets & Environment ──
 .env
 .env.local

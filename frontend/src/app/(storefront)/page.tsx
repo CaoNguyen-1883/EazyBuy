@@ -21,6 +21,7 @@ interface Product {
   categoryId: number;
   categoryName: string;
   isActive: boolean;
+  stockQuantity: number;
 }
 
 interface ProductsPage {
@@ -103,8 +104,11 @@ function ProductCard({ product, onAddToCart, isLoading }: ProductCardProps) {
       <Link href={`/products/${product.id}`} className="mb-1 line-clamp-1 text-sm font-semibold text-zinc-900 hover:underline">
         {product.name}
       </Link>
-      <p className="mb-4 text-lg font-bold text-zinc-900">
+      <p className="text-lg font-bold text-zinc-900">
         ${product.price.toFixed(2)}
+      </p>
+      <p className="mb-4 text-xs text-zinc-500">
+        {product.stockQuantity > 0 ? `${product.stockQuantity} in stock` : "Out of stock"}
       </p>
 
       {/* Add to Cart */}
@@ -187,7 +191,7 @@ export default function ProductCatalogPage() {
   };
 
   const products = data?.content ?? [];
-  const totalPages = data?.totalPages ?? 1;
+  const totalPages = (data?.totalPages && data.totalPages > 0) ? data.totalPages : 1;
 
   return (
     <div>
@@ -254,8 +258,7 @@ export default function ProductCatalogPage() {
           </div>
 
           {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="mt-10 flex items-center justify-center gap-2">
+          <div className="mt-10 flex items-center justify-center gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0}
@@ -274,7 +277,6 @@ export default function ProductCatalogPage() {
                 Next
               </button>
             </div>
-          )}
         </>
       )}
     </div>

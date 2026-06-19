@@ -35,4 +35,7 @@ public class ProductRequest {
 
     @Size(max = 512)
     private String imageUrl;
+
+    @Positive(message = "Stock must be positive")
+    private Integer stockQuantity;
 }
