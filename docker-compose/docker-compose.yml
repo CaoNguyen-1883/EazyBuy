@@ -1,0 +1,205 @@
+services:
+  # ============================================================
+  # Infrastructure
+  # ============================================================
+  mysql:
+    image: mysql:8.0
+    container_name: eazybuy-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: eazybuy_catalog
+      MYSQL_USER: eazybuy
+      MYSQL_PASSWORD: eazybuy123
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - eazybuy-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  postgres:
+    image: postgres:16
+    container_name: eazybuy-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_MULTIPLE_DATABASES: eazybuy_identity,eazybuy_catalog,eazybuy_cart,eazybuy_order,eazybuy_payment
+      POSTGRES_USER: eazybuy
+      POSTGRES_PASSWORD: eazybuy123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-postgres.sh:/docker-entrypoint-initdb.d/init.sh
+    networks:
+      - eazybuy-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eazybuy"]
+      timeout: 20s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: eazybuy-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - eazybuy-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      timeout: 10s
+      retries: 5
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: eazybuy-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - eazybuy-net
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: eazybuy-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    depends_on:
+      - zookeeper
+    networks:
+      - eazybuy-net
+
+  # ============================================================
+  # Microservices
+  # ============================================================
+  eurekaserver:
+    image: caonguyen1883/eurekaserver:v1
+    container_name: eurekaserver-ms
+    ports:
+      - "8761:8761"
+    networks:
+      - eazybuy-net
+
+  identityservice:
+    image: caonguyen1883/identityservice:v1
+    container_name: identityservice-ms
+    ports:
+      - "8081:8081"
+    depends_on:
+      - eurekaserver
+      - postgres
+      - redis
+    env_file:
+      - ../.env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eazybuy_identity
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - eazybuy-net
+
+  productservice:
+    image: caonguyen1883/productservice:v1
+    container_name: productservice-ms
+    ports:
+      - "8080:8080"
+    depends_on:
+      - eurekaserver
+      - postgres
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eazybuy_catalog
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+    networks:
+      - eazybuy-net
+
+  cartservice:
+    image: caonguyen1883/cartservice:v1
+    container_name: cartservice-ms
+    ports:
+      - "8083:8083"
+    depends_on:
+      - eurekaserver
+      - postgres
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eazybuy_cart
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+    networks:
+      - eazybuy-net
+
+  orderservice:
+    image: caonguyen1883/orderservice:v1
+    container_name: orderservice-ms
+    ports:
+      - "8084:8084"
+    depends_on:
+      - eurekaserver
+      - postgres
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eazybuy_order
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+    networks:
+      - eazybuy-net
+
+  paymentservice:
+    image: caonguyen1883/paymentservice:v1
+    container_name: paymentservice-ms
+    ports:
+      - "8085:8085"
+    depends_on:
+      - eurekaserver
+      - postgres
+    env_file:
+      - ../.env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eazybuy_payment
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+    networks:
+      - eazybuy-net
+
+  mediaservice:
+    image: caonguyen1883/mediaservice:v1
+    container_name: mediaservice-ms
+    ports:
+      - "8086:8086"
+    depends_on:
+      - eurekaserver
+    env_file:
+      - ../.env
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+    networks:
+      - eazybuy-net
+
+  gatewayserver:
+    image: caonguyen1883/gatewayserver:v1
+    container_name: gatewayserver-ms
+    ports:
+      - "8089:8089"
+    depends_on:
+      - eurekaserver
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
+    networks:
+      - eazybuy-net
+
+volumes:
+  mysql_data:
+  postgres_data:
+  redis_data:
+
+networks:
+  eazybuy-net:
+    driver: bridge
